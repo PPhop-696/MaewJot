@@ -684,6 +684,12 @@ img.av-img{object-fit:contain!important;padding:9%;box-sizing:border-box;backgro
 .dmy-s{position:absolute;left:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--ink);font-variant-numeric:tabular-nums;font-size:16px}
 .dmy-s.ph{color:var(--muted)}
 .bub[data-mpet="__shared"] .lab{background:#FFD45C;border:2px solid var(--ink);border-radius:999px;padding:1px 12px;box-shadow:0 2px 0 var(--ink);z-index:3}
+/* iPhone: date/time inputs have a wide built-in min width that overflows the 2-column row */
+.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.two>*{min-width:0}
+input[type=date],input[type=time]{min-width:0;max-width:100%;width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;display:block}
+input[type=time]{min-height:48px}
+.dmy-w{min-width:0;width:100%}
 </style>
 
 <header class="top"><div class="wrap" id="topbar"></div></header>
