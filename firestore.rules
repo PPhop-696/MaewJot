@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // เฉพาะ Gmail ของคนในบ้านเท่านั้นที่อ่าน/เขียนข้อมูลได้
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'ใส่อีเมล1@gmail.com',
+          'ใส่อีเมล2@gmail.com'
+        ];
+    }
+    match /{collection}/{docId} {
+      allow read, write: if isFamily()
+        && collection in ['homes', 'pets', 'weights', 'expenses', 'events', 'photos'];
+    }
+  }
+}
