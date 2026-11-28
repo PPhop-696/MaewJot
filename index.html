@@ -994,7 +994,17 @@ function viewPets(){
   return h;
 }
 /* ---------- photo album ---------- */
+/* album photos are heavy: on the hosted (Firebase) app they load per pet, only when that pet's album is opened */
+const albSubs={};
+const lazyPhotos=()=>!!(window.MJFB&&db&&db===MJFB.db);
+function ensureAlbum(pid){
+  if(!lazyPhotos()||!pid||albSubs[pid]) return;
+  albSubs[pid]=db.collection('photos').where('petId','==',pid).onSnapshot(snap=>{
+    S.photos=S.photos.filter(x=>x.petId!==pid).concat(snap.docs.map(x=>Object.assign({id:x.id},x.data()))); render();
+  },()=>{ delete albSubs[pid]; });
+}
 function albumItems(p){
+  ensureAlbum(p.id);
   const out=[];
   S.photos.filter(x=>x.petId===p.id&&x.src).forEach(x=>out.push({src:x.src,date:x.date||'',label:x.note||'',kind:'album',id:x.id}));
   S.events.filter(e=>e.petId===p.id&&Array.isArray(e.photos)).forEach(e=>e.photos.forEach((src,i)=>out.push({src,date:e.doneAt&&e.doneAt<e.date?e.doneAt:e.date,label:e.title||e.type,kind:'event',id:e.id,i})));
@@ -1436,7 +1446,9 @@ function formNeuter(p){
 }
 function confirmDelPet(p){
   openSheet('ลบ '+p.name+'?','<p style="margin:0">ข้อมูลน้ำหนัก ค่าใช้จ่าย และนัดทั้งหมดของ '+esc(p.name)+' จะถูกลบไปด้วย และกู้คืนไม่ได้</p>',async()=>{
-    for(const c of ['weights','expenses','events','photos']) for(const r of S[c].filter(x=>x.petId===p.id)) await remove(c,r.id);
+    for(const c of ['weights','expenses','events']) for(const r of S[c].filter(x=>x.petId===p.id)) await remove(c,r.id);
+    if(lazyPhotos()){ const snap=await db.collection('photos').where('petId','==',p.id).get(); for(const d of snap.docs) await remove('photos',d.id); }
+    else for(const r of S.photos.filter(x=>x.petId===p.id)) await remove('photos',r.id);
     await remove('pets',p.id); ui.petId=null; closeSheet(); render(); toast('ลบแล้ว');
   },{ok:'ลบถาวร',focus:false});
 }
@@ -1669,11 +1681,12 @@ async function init(){
   if(!d){ mode='demo'; const s=sampleData(); COLS.forEach(c=>S[c]=s[c]); render(); return; }
   db=d; mode='live';
   const fresh=new Set(); let any=false;
-  const timer=setTimeout(()=>{ if(fresh.size<COLS.length){ mode='stale'; render(); } },10000);
-  COLS.forEach(c=>{
+  const LIVE=lazyPhotos()?COLS.filter(c=>c!=='photos'):COLS;
+  const timer=setTimeout(()=>{ if(fresh.size<LIVE.length){ mode='stale'; render(); } },10000);
+  LIVE.forEach(c=>{
     db.collection(c).onSnapshot(snap=>{
       S[c]=snap.docs.map(x=>Object.assign({id:x.id},x.data()));
-      if(!snap.metadata.fromCache){ fresh.add(c); if(fresh.size===COLS.length){ clearTimeout(timer); if(mode==='stale') mode='live'; } }
+      if(!snap.metadata.fromCache){ fresh.add(c); if(fresh.size===LIVE.length){ clearTimeout(timer); if(mode==='stale') mode='live'; } }
       any=true; render();
     },err=>{ clearTimeout(timer); mode=(err&&err.code==='permission-denied')?'denied':'stale'; render(); });
   });
