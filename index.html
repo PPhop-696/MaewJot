@@ -836,7 +836,7 @@ async function removeUndo(items,msg){
   for(const k of keep) await remove(k[0],k[1].id);
   toast(msg||'ลบแล้ว',async()=>{ for(const k of keep) await save(k[0],Object.assign({},k[1])); toast('กู้คืนแล้ว'); });
 }
-function errMsg(e){const c=e&&e.code; if(c==='invalid_argument') return 'บันทึกไม่ได้ บัญชีนี้อาจมีสิทธิ์แค่ดู ขอให้เจ้าของแอพตั้งสิทธิ์เป็น Contributor'; if(c==='quota_exceeded') return 'พื้นที่เก็บข้อมูลเต็ม ลองลบรายการเก่าที่ไม่ใช้'; if(c==='resource_exhausted') return 'บันทึกถี่เกินไป รอสักครู่แล้วลองใหม่'; return 'บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';}
+function errMsg(e){const c=e&&e.code; if(c==='permission-denied') return 'บัญชีนี้ยังไม่ได้รับสิทธิ์บันทึกข้อมูล'; if(c==='invalid-argument') return 'บันทึกไม่ได้ ข้อมูลบางส่วนอยู่ในรูปแบบที่ระบบไม่รับ'; if(c==='resource-exhausted') return 'ใช้โควตาฟรีของวันนี้ครบแล้ว ลองใหม่พรุ่งนี้'; if(c==='invalid_argument') return 'บันทึกไม่ได้ บัญชีนี้อาจมีสิทธิ์แค่ดู ขอให้เจ้าของแอพตั้งสิทธิ์เป็น Contributor'; if(c==='quota_exceeded') return 'พื้นที่เก็บข้อมูลเต็ม ลองลบรายการเก่าที่ไม่ใช้'; if(c==='resource_exhausted') return 'บันทึกถี่เกินไป รอสักครู่แล้วลองใหม่'; return 'บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';}
 
 /* ---------- store ---------- */
 async function save(c,obj){

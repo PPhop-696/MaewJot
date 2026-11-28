@@ -7,7 +7,9 @@ const BR=['#2E2928','#FBF6F2','#F2A54A','#8A5E4A','#8E888A','#F59AB0','#E8524F',
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hash=s=>{let h=0;for(const c of String(s)) h=(h*31+c.charCodeAt(0))|0;return Math.abs(h);};
 function defLook(p){const f=[FUR[2],FUR[0],FUR[6],FUR[1],FUR[7],FUR[4],FUR[8]][hash(p&&p.id)%7]; return {fur:f,eyeL:'#FADD7C',eyeR:'#FADD7C',ear:'orig',strokes:[]};}
-function lookOf(p){const l=p&&p.look; return l&&l.fur?Object.assign(defLook(p),l):defLook(p);}
+/* Firestore can't store arrays inside arrays, so brush strokes are saved as a JSON string; older records may still hold arrays */
+const parseStrokes=v=>{ if(Array.isArray(v)) return v; if(typeof v==='string'&&v){ try{ const a=JSON.parse(v); return Array.isArray(a)?a:[]; }catch(e){} } return []; };
+function lookOf(p){const l=p&&p.look; if(!(l&&l.fur)) return defLook(p); const o=Object.assign(defLook(p),l); o.strokes=parseStrokes(l.strokes); return o;}
 const isCat=p=>!!p; // every pet gets a seat in the condo (drawn as a cat), whatever its species
 
 /* ---------- sprites (cached) ---------- */
@@ -74,7 +76,7 @@ function mount(){
   st.addEventListener('pointermove',e=>{ if(!cur) return; const q=pt(e), l=cur.p[cur.p.length-1]; if(Math.abs(q[0]-l[0])+Math.abs(q[1]-l[1])<4) return; cur.p.push(q); draw(); });
   ['pointerup','pointercancel'].forEach(t=>st.addEventListener(t,()=>{cur=null;}));
 }
-function getLook(){ if(!ed) return null; const l=JSON.parse(JSON.stringify(ed)); if(!l.strokes.length) l.strokes=[]; return l; }
+function getLook(){ if(!ed) return null; const l=JSON.parse(JSON.stringify(ed)); l.strokes=JSON.stringify(l.strokes||[]); return l; }
 
 let dockPets=null;
 function dock(pets){ dockPets=pets; const d=document.getElementById('cdoDock'); if(!d) return; const h=pets&&pets.length?condoHTML(pets):''; d.innerHTML=h; d.hidden=!h; }
