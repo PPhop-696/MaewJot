@@ -782,7 +782,7 @@ const VAX_TYPES=['ฉีดวัคซีน','ถ่ายพยาธิ/ห�
 const S={homes:[],pets:[],weights:[],expenses:[],events:[],photos:[]};
 let db=null, mode='loading';
 const ui={tab:'pets',home:'',petId:null,pTab:'al',mHome:'',wPet:null,mPet:null,mMonth:new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0'),mpY:0,wHome:'all',cHome:'all',ePet:'all',calY:0,calM:0,calSel:'',sumLast:'money',hPet:null,hHome:'',hFilter:'all'};
-try{const t=localStorage.getItem('pd_tab'); if(t) ui.tab=t;}catch(e){}
+/* every fresh launch starts on the pets page (the last tab is no longer restored) */
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
