@@ -34,14 +34,16 @@ function condoHTML(pets){
 }
 document.addEventListener('click',e=>{const c=e.target.closest('.cdo-cat'); if(!c) return; e.stopPropagation(); const on=!c.classList.contains('on'); document.querySelectorAll('.cdo-cat.on').forEach(x=>x.classList.remove('on')); if(on) c.classList.add('on');},true);
 
-/* ---------- look editor (inside the pet form) ---------- */
-let ed=null, tab='fur', eyeSide='both', tool='brush', bcol=BR[0], bsize=30, cur=null, root=null;
+/* ---------- look editor: a small card in the pet form; tapping "แต่งหน้าตา" opens a full-screen editor ---------- */
+let ed=null, bak=null, tab='fur', eyeSide='both', tool='brush', bcol=BR[0], bsize=30, cur=null, root=null, pname='';
+let z=1, px=0, py=0; const ptrs=new Map(); let gest=null;
 function editorHTML(p,show){
-  ed=JSON.parse(JSON.stringify(lookOf(p))); tab='fur'; eyeSide='both'; tool='brush';
-  return '<div class="lk" id="lk"'+(show?'':' hidden')+'><div class="flabel">หน้าตาในคอนโดแมว</div><div class="lk-box"><div class="lk-stage" id="lkStage"><canvas id="lkCv" aria-label="ตัวอย่างหน้าตาแมว"></canvas></div>'+
-   '<div class="lk-tabs" role="tablist">'+[['fur','สีขน'],['eye','สีตา'],['ear','หู'],['draw','วาดลาย']].map(t=>'<button type="button" data-lkt="'+t[0]+'" aria-selected="'+(t[0]===tab)+'">'+t[1]+'</button>').join('')+'</div><div class="lk-panel" id="lkPanel"></div></div></div>';
+  ed=JSON.parse(JSON.stringify(lookOf(p))); tab='fur'; eyeSide='both'; tool='brush'; pname=p&&p.name||'';
+  return '<div class="lk" id="lk"'+(show?'':' hidden')+'><div class="flabel">โลโก้ หน้าตาน้องแมว</div>'+
+    '<div class="lkc"><img id="lkThumb" alt=""><div class="lkc-t"><b>หน้าตาของ'+(pname?' '+esc(pname):'น้อง')+'</b><small>สีขน สีตา หู และลาย</small></div><button type="button" class="btn sm" data-lkopen>แต่งหน้าตา</button></div></div>';
 }
 const draw=()=>{const c=document.getElementById('lkCv'); if(c&&ok) K.render(c,ed);};
+const thumb=()=>{const t=document.getElementById('lkThumb'); if(t&&ok&&ed) t.src=K.face(ed,128,1);};
 function sw(list,isOn,pick,custom){return '<div class="lk-sw">'+list.map(c=>'<button type="button" data-lkc="'+c+'" style="background:'+c+'" aria-label="สี '+c+'" aria-pressed="'+isOn(c)+'"></button>').join('')+'<input type="color" data-lkcustom value="'+custom+'" aria-label="เลือกสีเอง"></div>';}
 let pick=null;
 function panel(){const p=document.getElementById('lkPanel'); if(!p) return; let h='';
@@ -52,15 +54,27 @@ function panel(){const p=document.getElementById('lkPanel'); if(!p) return; let 
   if(tab==='ear'){ h='<div class="lk-ears">'+(ok?K.EARS.map(e=>'<button type="button" data-lkear="'+e.id+'" aria-pressed="'+(ed.ear===e.id)+'"><img alt="" src="'+K.head(Object.assign({},ed,{ear:e.id}))+'">'+e.name+'</button>').join(''):'')+'</div>'; }
   if(tab==='draw'){ pick=c=>{bcol=c; tool='brush';};
     h='<div class="lk-tools"><button type="button" data-lktool="brush" aria-pressed="'+(tool==='brush')+'">🖌️ พู่กัน</button><button type="button" data-lktool="erase" aria-pressed="'+(tool==='erase')+'">🧽 ยางลบ</button><button type="button" data-lkdo="undo">↶ ย้อน</button><button type="button" data-lkdo="clear">ล้างลาย</button></div>'+
-      sw(BR,c=>bcol===c&&tool==='brush',null,bcol)+'<div class="lk-size">ขนาดพู่กัน <input type="range" id="lkSize" min="8" max="120" value="'+bsize+'" aria-label="ขนาดพู่กัน"></div><p class="lk-hint">ลากนิ้วบนรูปแมวด้านบนเพื่อวาดลาย ลายติดเฉพาะบนตัวแมว</p>'; }
+      sw(BR,c=>bcol===c&&tool==='brush',null,bcol)+'<div class="lk-size">ขนาดพู่กัน <input type="range" id="lkSize" min="8" max="120" value="'+bsize+'" aria-label="ขนาดพู่กัน"></div>'; }
   p.innerHTML=h;
 }
-function mount(){
-  root=document.getElementById('lk'); if(!root) return;
-  const go=()=>{draw(); panel();}; ok?go():K.ready.then(go);
-  root.addEventListener('click',e=>{
-    const t=e.target.closest('button'); if(!t||!root.contains(t)) return;
-    if(t.dataset.lkt){tab=t.dataset.lkt; panel();}
+function applyZ(){ const c=document.getElementById('lkCv'); if(!c) return; c.style.transform='translate(calc(-50% + '+px+'px),calc(-50% + '+py+'px)) scale('+z+')';
+  const v=document.getElementById('lkZv'); if(v) v.textContent=Math.round(z*100)+'%';
+  const h=document.getElementById('lkHint'); if(h) h.textContent=z>1?'1 นิ้ววาด · 2 นิ้วถ่าง/บีบซูม และลากเลื่อนภาพ':'1 นิ้ววาด · 2 นิ้วถ่างเพื่อซูม'; }
+function setZ(nz){ nz=Math.max(1,Math.min(4,nz)); px*=nz/z; py*=nz/z; z=nz; if(z===1){px=0;py=0;} applyZ(); }
+function closeFull(keep){ const f=document.getElementById('lkFull'); if(!f) return; if(!keep&&bak) ed=bak; bak=null; f.remove(); thumb(); }
+function openFull(){
+  if(!ok) return; bak=JSON.parse(JSON.stringify(ed)); z=1; px=0; py=0; ptrs.clear(); gest=null; cur=null;
+  const f=document.createElement('div'); f.id='lkFull'; f.className='lkf'; f.setAttribute('role','dialog'); f.setAttribute('aria-modal','true'); f.setAttribute('aria-label','แต่งโลโก้ หน้าตาน้องแมว');
+  f.innerHTML='<div class="lkf-top"><button type="button" class="btn ghost sm" data-lkclose>ยกเลิก</button><b>โลโก้ หน้าตาน้องแมว</b><button type="button" class="btn sm" data-lkdone>เสร็จ</button></div>'+
+    '<div class="lkf-view" id="lkView"><canvas id="lkCv" aria-label="หน้าตาแมว"></canvas><div class="lkf-zoom"><button type="button" data-lkz="in" aria-label="ซูมเข้า">+</button><span id="lkZv">100%</span><button type="button" data-lkz="out" aria-label="ซูมออก">−</button><button type="button" data-lkz="fit" aria-label="พอดีจอ">⤢</button></div><div class="lkf-hint" id="lkHint"></div></div>'+
+    '<div class="lkf-bot"><div class="lk-tabs" role="tablist">'+[['fur','สีขน'],['eye','สีตา'],['ear','หู'],['draw','วาดลาย']].map(t=>'<button type="button" data-lkt="'+t[0]+'" aria-selected="'+(t[0]===tab)+'">'+t[1]+'</button>').join('')+'</div><div class="lk-panel" id="lkPanel"></div></div>';
+  document.body.appendChild(f);
+  f.addEventListener('click',e=>{
+    const t=e.target.closest('button'); if(!t) return;
+    if(t.hasAttribute('data-lkclose')) closeFull(false);
+    else if(t.hasAttribute('data-lkdone')) closeFull(true);
+    else if(t.dataset.lkz){ if(t.dataset.lkz==='in') setZ(z+0.5); else if(t.dataset.lkz==='out') setZ(z-0.5); else { z=1;px=0;py=0;applyZ(); } }
+    else if(t.dataset.lkt){tab=t.dataset.lkt; panel();}
     else if(t.dataset.lkc){pick&&pick(t.dataset.lkc); draw(); panel();}
     else if(t.dataset.lkside){eyeSide=t.dataset.lkside; panel();}
     else if(t.dataset.lkear){ed.ear=t.dataset.lkear; draw(); panel();}
@@ -68,13 +82,29 @@ function mount(){
     else if(t.dataset.lkdo==='undo'){ed.strokes.pop(); draw();}
     else if(t.dataset.lkdo==='clear'){ed.strokes=[]; draw();}
   });
-  root.addEventListener('input',e=>{ if(e.target.matches('[data-lkcustom]')){pick&&pick(e.target.value); draw();} if(e.target.id==='lkSize') bsize=+e.target.value; });
-  root.addEventListener('change',e=>{ if(e.target.matches('[data-lkcustom]')) panel(); });
-  const st=document.getElementById('lkStage'), cv=document.getElementById('lkCv');
+  f.addEventListener('input',e=>{ if(e.target.matches('[data-lkcustom]')){pick&&pick(e.target.value); draw();} if(e.target.id==='lkSize') bsize=+e.target.value; });
+  f.addEventListener('change',e=>{ if(e.target.matches('[data-lkcustom]')) panel(); });
+  const view=document.getElementById('lkView'), cv=document.getElementById('lkCv');
   const pt=e=>{const r=cv.getBoundingClientRect(); return [Math.round((e.clientX-r.left)/r.width*K.W),Math.round((e.clientY-r.top)/r.height*K.H)];};
-  st.addEventListener('pointerdown',e=>{ if(!ok) return; if(tab!=='draw'){tab='draw'; panel();} e.preventDefault(); try{st.setPointerCapture(e.pointerId);}catch(_){} cur={c:bcol,w:bsize,erase:tool==='erase',p:[pt(e)]}; ed.strokes.push(cur); draw(); });
-  st.addEventListener('pointermove',e=>{ if(!cur) return; const q=pt(e), l=cur.p[cur.p.length-1]; if(Math.abs(q[0]-l[0])+Math.abs(q[1]-l[1])<4) return; cur.p.push(q); draw(); });
-  ['pointerup','pointercancel'].forEach(t=>st.addEventListener(t,()=>{cur=null;}));
+  const two=()=>{ const a=[...ptrs.values()]; return {cx:(a[0][0]+a[1][0])/2, cy:(a[0][1]+a[1][1])/2, d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1}; };
+  /* one finger draws; two fingers pinch to zoom and drag to move */
+  view.addEventListener('pointerdown',e=>{ if(e.target.closest('.lkf-zoom')) return; e.preventDefault(); try{view.setPointerCapture(e.pointerId);}catch(_){}
+    ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    if(ptrs.size===2){ if(cur){ ed.strokes.pop(); cur=null; draw(); } const t=two(); gest={cx:t.cx,cy:t.cy,d:t.d,z,px,py}; return; }
+    if(ptrs.size>2) return;
+    if(tab!=='draw'){ tab='draw'; panel(); }
+    cur={c:bcol,w:Math.max(2,Math.round(bsize/z)),erase:tool==='erase',p:[pt(e)]}; ed.strokes.push(cur); draw(); });
+  view.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    if(gest&&ptrs.size===2){ const t=two(), nz=Math.max(1,Math.min(4,gest.z*t.d/gest.d)); z=nz; px=gest.px*(nz/gest.z)+(t.cx-gest.cx); py=gest.py*(nz/gest.z)+(t.cy-gest.cy); if(z===1){px=0;py=0;} applyZ(); return; }
+    if(!cur) return; const q=pt(e), l=cur.p[cur.p.length-1]; if(Math.abs(q[0]-l[0])+Math.abs(q[1]-l[1])<3) return; cur.p.push(q); draw(); });
+  ['pointerup','pointercancel'].forEach(t=>view.addEventListener(t,e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) gest=null; if(!ptrs.size) cur=null; }));
+  draw(); panel(); applyZ();
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.getElementById('lkFull')){ e.stopImmediatePropagation(); closeFull(false); } },true);
+function mount(){
+  root=document.getElementById('lk'); if(!root) return;
+  ok?thumb():K.ready.then(thumb);
+  root.addEventListener('click',e=>{ const t=e.target.closest('[data-lkopen]'); if(t) openFull(); });
 }
 function getLook(){ if(!ed) return null; const l=JSON.parse(JSON.stringify(ed)); l.strokes=JSON.stringify(l.strokes||[]); return l; }
 

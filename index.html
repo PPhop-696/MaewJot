@@ -707,6 +707,20 @@ input,select,textarea{font-size:16px}
 .delask{margin:0 0 6px;font-size:14px;color:var(--muted)}.delask b{color:var(--ink)}
 .delmsg{font-size:13px;color:var(--muted);min-height:18px;margin-top:4px}
 #sheetForm .btn.danger:disabled{opacity:.45}
+.lkc{display:flex;align-items:center;gap:12px;border:2px solid var(--ink);border-radius:18px;padding:8px 12px;background:#FFF6E0;box-shadow:0 3px 0 var(--ink)}
+.lkc img{width:60px;height:60px;flex:none}
+.lkc-t{flex:1;min-width:0}.lkc-t b{display:block;font-size:15px}.lkc-t small{color:var(--muted);font-size:12.5px}
+.lkf{position:fixed;inset:0;z-index:80;background:var(--cream,#FBF7EF);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.lkf-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line,#E7DFD2)}
+.lkf-top b{font-size:16px}
+.lkf-view{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;background:repeating-conic-gradient(#f3ede3 0 25%,#fbf7ef 0 50%) 0 0/24px 24px}
+.lkf-view canvas{position:absolute;left:50%;top:50%;height:min(92%,520px);width:auto;aspect-ratio:760/1000;transform-origin:center;transform:translate(-50%,-50%)}
+.lkf-zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.lkf-zoom button{width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-size:20px;font-weight:700;color:var(--ink);cursor:pointer;padding:0}
+.lkf-zoom span{font-size:12px;text-align:center;background:#fff;border-radius:999px;border:1px solid var(--line,#E7DFD2)}
+.lkf-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:12.5px;color:var(--muted);background:rgba(255,255,255,.92);border-radius:999px;padding:3px 12px;white-space:nowrap;pointer-events:none}
+.lkf-bot{background:#fff;border-top:1px solid var(--line,#E7DFD2);padding:10px 12px calc(14px + env(safe-area-inset-bottom,0px));max-height:46vh;overflow:auto}
+.lkf .lk-ears{grid-template-columns:repeat(5,1fr)}
 </style>
 
 <header class="top"><div class="wrap" id="topbar"></div></header>
