@@ -917,7 +917,7 @@ function banner(){
   if(mode==='denied') return '<div class="banner">บัญชี '+esc(ui.user||'')+' ยังไม่ได้รับสิทธิ์ดูข้อมูลของครอบครัว <button type="button" class="btn ghost sm" data-act="fbLogout">เปลี่ยนบัญชี</button></div>';
   if(mode==='demo') return '<div class="banner">โหมดทดลอง: หน้านี้ยังไม่ได้เชื่อมที่เก็บข้อมูล สิ่งที่เพิ่มจะหายเมื่อปิดหน้า เปิดลิงก์แอพตัวจริงใน claude.ai เพื่อบันทึกถาวรและใช้ร่วมกันทั้งครอบครัว</div>';
   if(mode==='loading') return '<div class="banner">กำลังโหลดข้อมูลของครอบครัว…</div>';
-  if(mode==='stale') return '<div class="banner">ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้ ข้อมูลที่เห็นอาจไม่ใช่ล่าสุด</div>';
+  if(mode==='stale') return window.MJFB?'<div class="banner">ยังต่อเซิร์ฟเวอร์ไม่ได้ (อาจไม่มีเน็ต) ดูและบันทึกได้ตามปกติ ข้อมูลจะซิงก์ให้เองเมื่อต่อได้</div>':'<div class="banner">ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้ ข้อมูลที่เห็นอาจไม่ใช่ล่าสุด</div>';
   return '';
 }
 function render(){
@@ -1698,7 +1698,10 @@ async function init(){
   const LIVE=lazyPhotos()?COLS.filter(c=>c!=='photos'):COLS;
   const timer=setTimeout(()=>{ if(fresh.size<LIVE.length){ mode='stale'; render(); } },10000);
   LIVE.forEach(c=>{
-    db.collection(c).onSnapshot(snap=>{
+    /* Firebase only tells us "now confirmed by the server" when metadata changes are requested;
+       without it, a phone whose saved copy already matches the server never leaves the "not connected" banner */
+    const q=db.collection(c), sub=(cb,er)=>lazyPhotos()?q.onSnapshot({includeMetadataChanges:true},cb,er):q.onSnapshot(cb,er);
+    sub(snap=>{
       S[c]=snap.docs.map(x=>Object.assign({id:x.id},x.data()));
       if(!snap.metadata.fromCache){ fresh.add(c); if(fresh.size===LIVE.length){ clearTimeout(timer); if(mode==='stale') mode='live'; } }
       any=true; render();
