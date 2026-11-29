@@ -701,6 +701,12 @@ input,select,textarea{font-size:16px}
 .sync-badge{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translate(-50%,-160%);z-index:60;background:var(--ink);color:#fff;font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.18);transition:transform .25s ease;pointer-events:none;white-space:nowrap}
 .sync-badge.on{transform:translate(-50%,0)}
 .sync-badge.done{background:#2E8B57}
+.pf-del{position:absolute;left:12px;top:12px;width:42px;height:42px;border-radius:50%;background:rgba(40,20,14,.5);color:#fff;display:grid;place-items:center;cursor:pointer;border:0;padding:0}
+.pf-del svg{width:20px;height:20px}
+.delwarn{background:#FFF1F0;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;margin-bottom:10px}.delwarn b{color:#C2453F}
+.delask{margin:0 0 6px;font-size:14px;color:var(--muted)}.delask b{color:var(--ink)}
+.delmsg{font-size:13px;color:var(--muted);min-height:18px;margin-top:4px}
+#sheetForm .btn.danger:disabled{opacity:.45}
 </style>
 
 <header class="top"><div class="wrap" id="topbar"></div></header>
@@ -1057,7 +1063,7 @@ function viewPet(){
   const visits=mine.filter(e=>isDone(e)&&(e.type==='นัดหมอ'||e.type==='ฉีดวัคซีน')).length;
   const wa=weightAlert(p.id);
   const tags=[esc(p.species),esc(p.breed),p.birthday?esc(age(p.birthday)):'',w?kg(w.kg):'',p.sex?sexHTML(p)+' '+esc(p.sex):'','<button type="button" class="tagbtn" data-act="neuter" data-id="'+esc(p.id)+'">'+(p.neutered?'✂️ ทำหมันแล้ว'+(p.neuterDate?' · '+esc(fmtD(p.neuterDate,{day:'numeric',month:'short',year:'2-digit'})):''):'+ ยังไม่ทำหมัน')+'</button>',visits?'ไปหาหมอแล้ว '+visits+' ครั้ง':''].filter(Boolean);
-  let h='<div class="pf"><div class="pf-photo">'+petPic(p)+'<label class="pf-cam" aria-label="เปลี่ยนรูป">'+I.camera+'<input type="file" accept="image/*" id="quickPhoto" data-id="'+esc(p.id)+'" hidden></label></div>'+
+  let h='<div class="pf"><div class="pf-photo">'+petPic(p)+'<label class="pf-cam" aria-label="เปลี่ยนรูป">'+I.camera+'<input type="file" accept="image/*" id="quickPhoto" data-id="'+esc(p.id)+'" hidden></label>'+(p.photo?'<button type="button" class="pf-del" data-act="delPhoto" data-id="'+esc(p.id)+'" aria-label="ลบรูปโปรไฟล์">'+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>'+'</button>':'')+'</div>'+
    '<div class="pf-card">'+(p.sex==='ผู้'||p.sex==='เมีย'?'<img class="pf-char" alt="" src="sex/'+(p.sex==='ผู้'?'boy':'girl')+'.webp">':'')+'<div class="pf-name">'+pf(p,'lg')+'<h2>'+esc(p.name)+'</h2><button class="pf-edit" data-act="editPet" data-id="'+esc(p.id)+'" aria-label="แก้ไขข้อมูล">'+I.edit+'</button></div><div class="tags">'+tags.map(t=>'<span class="tag">'+t+'</span>').join('')+'</div>'+
    (p.marks?'<div class="pf-marks">ลักษณะเด่น: '+esc(p.marks)+'</div>':'')+
    (p.conditions?'<div class="alert">'+I.warn+'<span>'+esc(p.conditions)+'</span></div>':'')+(p.address?'<div class="pf-marks">🏠 ที่อยู่เจ้าของ: '+esc(p.address)+'</div>':'')+'</div></div>';
@@ -1459,12 +1465,16 @@ function formNeuter(p){
   },{focus:false});
 }
 function confirmDelPet(p){
-  openSheet('ลบ '+p.name+'?','<p style="margin:0">ข้อมูลน้ำหนัก ค่าใช้จ่าย และนัดทั้งหมดของ '+esc(p.name)+' จะถูกลบไปด้วย และกู้คืนไม่ได้</p>',async()=>{
+  openSheet('ลบ '+p.name+' ออกจากแอป?','<div class="delwarn">ข้อมูลทั้งหมดของ '+esc(p.name)+' จะถูก<b>ลบถาวร กู้คืนไม่ได้</b><br>· ประวัติวัคซีน ยา และนัดทั้งหมด<br>· น้ำหนัก ค่าใช้จ่าย และรูปในอัลบั้ม</div><p class="delask">พิมพ์ชื่อ <b>'+esc(p.name)+'</b> เพื่อยืนยัน</p><input id="f_delname" aria-label="พิมพ์ชื่อเพื่อยืนยัน" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(p.name)+'"><div class="delmsg" id="f_delmsg" aria-live="polite"></div>',async()=>{
+    if(val('f_delname')!==String(p.name).trim()){ $('#f_delmsg').textContent='ชื่อยังไม่ตรง'; return; }
     for(const c of ['weights','expenses','events']) for(const r of S[c].filter(x=>x.petId===p.id)) await remove(c,r.id);
     if(lazyPhotos()){ const snap=await db.collection('photos').where('petId','==',p.id).get(); for(const d of snap.docs) await remove('photos',d.id); }
     else for(const r of S.photos.filter(x=>x.petId===p.id)) await remove('photos',r.id);
     await remove('pets',p.id); ui.petId=null; closeSheet(); render(); toast('ลบแล้ว');
   },{ok:'ลบถาวร',focus:false});
+  const inp=document.getElementById('f_delname'), btn=document.querySelector('#sheetForm [type=submit]');
+  if(btn){ btn.disabled=true; btn.classList.add('danger'); }
+  if(inp) inp.addEventListener('input',()=>{ const ok=inp.value.trim()===String(p.name).trim(); if(btn) btn.disabled=!ok; $('#f_delmsg').textContent=inp.value&&!ok?'ชื่อยังไม่ตรง':(ok?'ตรงแล้ว กดลบได้':''); });
 }
 function resizeSrc(src,M,cap){ M=M||360; cap=cap||70000; return new Promise((res,rej)=>{ const img=new Image(); img.onerror=rej; img.onload=()=>{ let w=img.width,h=img.height; const s=Math.min(1,M/Math.max(w,h)); w=Math.round(w*s); h=Math.round(h*s);
   const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); let q=.8, out=c.toDataURL('image/jpeg',q); while(out.length>cap&&q>.35){q-=.1;out=c.toDataURL('image/jpeg',q);} res(out); }; img.src=src; }); }
@@ -1657,6 +1667,7 @@ document.addEventListener('click',async ev=>{
     case 'line': { const e=S.events.find(x=>x.id===id); if(e) remindSheet(e); break; }
     case 'lineExp': { const x=S.expenses.find(y=>y.id===id); if(x) lineSheet(x,true); break; }
     case 'pTab': ui.pTab=t.dataset.v; render(); break;
+    case 'delPhoto': { const p=pet(id); if(!p) break; openSheet('ลบรูปโปรไฟล์?','<p style="margin:0">รูปโปรไฟล์ของ '+esc(p.name)+' จะถูกลบ การ์ดจะโชว์ตัวอักษรแรกของชื่อแทน รูปในอัลบั้มยังอยู่ครบ</p>',async()=>{ const old=p.photo; await save('pets',Object.assign({},p,{photo:''})); closeSheet(); toast('ลบรูปแล้ว',async()=>{ await save('pets',Object.assign({},pet(p.id)||p,{photo:old})); toast('กู้คืนแล้ว'); }); },{ok:'ลบรูป',focus:false}); break; }
     case 'fbLogin': try{ await MJFB.signIn(); location.reload(); }catch(e){ toast('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง'); } break;
     case 'fbLogout': if(window.MJFB){ await MJFB.signOut(); location.reload(); } break;
     case 'calPrev': ui.calM--; if(ui.calM<0){ui.calM=11;ui.calY--;} render(); break;
