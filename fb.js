@@ -13,10 +13,12 @@
   const auth=firebase.auth();
   const db=firebase.firestore();
   /* keep a copy on the phone: opens instantly and works offline, syncs when back online */
-  try{ db.enablePersistence({synchronizeTabs:true}).catch(()=>{}); }catch(e){}
+  let persist='pending';
+  try{ db.enablePersistence({synchronizeTabs:true}).then(()=>{persist='ok';}).catch(()=>{persist='fail';}); }catch(e){ persist='fail'; }
   const provider=()=>{ const p=new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'}); return p; };
   window.MJFB={
     db, auth,
+    persist:()=>persist,
     waitUser:()=>new Promise(r=>{ const off=auth.onAuthStateChanged(u=>{ off(); r(u); }); }),
     signIn:async()=>{
       try{ await auth.signInWithPopup(provider()); }

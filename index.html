@@ -698,6 +698,9 @@ input,select,textarea{font-size:16px}
 .login img{border-radius:26px;box-shadow:0 4px 0 var(--ink);border:2px solid var(--ink)}
 .login h2{margin:12px 0 0;font-size:28px}.login p{margin:0 0 14px;color:var(--muted)}
 .is-login header.top,.is-login .tabbar,.is-login .cdo-dock{display:none!important}
+.sync-badge{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translate(-50%,-160%);z-index:60;background:var(--ink);color:#fff;font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.18);transition:transform .25s ease;pointer-events:none;white-space:nowrap}
+.sync-badge.on{transform:translate(-50%,0)}
+.sync-badge.done{background:#2E8B57}
 </style>
 
 <header class="top"><div class="wrap" id="topbar"></div></header>
@@ -839,9 +842,18 @@ async function removeUndo(items,msg){
 function errMsg(e){const c=e&&e.code; if(c==='permission-denied') return 'บัญชีนี้ยังไม่ได้รับสิทธิ์บันทึกข้อมูล'; if(c==='invalid-argument') return 'บันทึกไม่ได้ ข้อมูลบางส่วนอยู่ในรูปแบบที่ระบบไม่รับ'; if(c==='resource-exhausted') return 'ใช้โควตาฟรีของวันนี้ครบแล้ว ลองใหม่พรุ่งนี้'; if(c==='invalid_argument') return 'บันทึกไม่ได้ บัญชีนี้อาจมีสิทธิ์แค่ดู ขอให้เจ้าของแอพตั้งสิทธิ์เป็น Contributor'; if(c==='quota_exceeded') return 'พื้นที่เก็บข้อมูลเต็ม ลองลบรายการเก่าที่ไม่ใช้'; if(c==='resource_exhausted') return 'บันทึกถี่เกินไป รอสักครู่แล้วลองใหม่'; return 'บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';}
 
 /* ---------- store ---------- */
+/* Firebase: writes go to the phone's copy first (screen updates at once) and are sent in the background.
+   We don't wait for the server, so closing the app right after saving can't lose the form; a small badge shows
+   while anything is still being sent, and unsent items go out the next time the app opens. */
+let pendingW=0;
+function syncBadge(){ let b=document.getElementById('syncBadge'); if(!b){ b=document.createElement('div'); b.id='syncBadge'; b.className='sync-badge'; b.setAttribute('role','status'); document.body.appendChild(b); }
+  if(pendingW>0){ b.textContent='⏳ กำลังส่งข้อมูล '+pendingW+' รายการ · อย่าเพิ่งปิดแอป'; b.className='sync-badge on'; }
+  else if(b.classList.contains('on')){ b.textContent='✓ บันทึกขึ้นระบบครบแล้ว'; b.className='sync-badge on done'; clearTimeout(syncBadge.t); syncBadge.t=setTimeout(()=>{ b.className='sync-badge'; },1600); } }
+function bgWrite(p){ pendingW++; syncBadge(); p.then(()=>{ pendingW--; syncBadge(); },e=>{ pendingW--; syncBadge(); toast(errMsg(e)); }); }
 async function save(c,obj){
   const id=obj.id||uid(); const body=Object.assign({},obj); delete body.id;
   if(!body.createdAt) body.createdAt=Date.now(); body.updatedAt=Date.now();
+  if(mode==='live'&&lazyPhotos()){ bgWrite(db.collection(c).doc(id).set(body)); return id; }
   if(mode==='live'){
     try{await db.collection(c).doc(id).set(body);}catch(e){try{await new Promise(r=>setTimeout(r,600+Math.random()*600)); if(e&&e.code==='unavailable'){await db.collection(c).doc(id).set(body);} else throw e;}catch(e2){toast(errMsg(e2)); throw e2;}}
   }else{
@@ -851,6 +863,7 @@ async function save(c,obj){
   return id;
 }
 async function remove(c,id){
+  if(mode==='live'&&lazyPhotos()){ bgWrite(db.collection(c).doc(id).delete()); return; }
   if(mode==='live'){ try{await db.collection(c).doc(id).delete();}catch(e){toast(errMsg(e)); throw e;} }
   else { S[c]=S[c].filter(x=>x.id!==id); render(); }
 }
@@ -900,6 +913,7 @@ function loginHTML(){
   return '<div class="login"><img src="icon-192.png" alt="" width="112" height="112"><h2>MaewJot</h2><p>สมุดสัตว์เลี้ยงประจำบ้าน</p><button type="button" class="btn primary" data-act="fbLogin">เข้าสู่ระบบด้วย Google</button><p class="hint">ใช้บัญชี Gmail ที่ได้รับสิทธิ์ในครอบครัว</p></div>';
 }
 function banner(){
+  if(mode==='live'&&window.MJFB&&MJFB.persist&&MJFB.persist()==='fail') return '<div class="banner">เครื่องนี้เก็บสำเนาข้อมูลไว้ในเครื่องไม่ได้ หลังบันทึกให้รอจนขึ้น ✓ ก่อนปิดแอป</div>';
   if(mode==='denied') return '<div class="banner">บัญชี '+esc(ui.user||'')+' ยังไม่ได้รับสิทธิ์ดูข้อมูลของครอบครัว <button type="button" class="btn ghost sm" data-act="fbLogout">เปลี่ยนบัญชี</button></div>';
   if(mode==='demo') return '<div class="banner">โหมดทดลอง: หน้านี้ยังไม่ได้เชื่อมที่เก็บข้อมูล สิ่งที่เพิ่มจะหายเมื่อปิดหน้า เปิดลิงก์แอพตัวจริงใน claude.ai เพื่อบันทึกถาวรและใช้ร่วมกันทั้งครอบครัว</div>';
   if(mode==='loading') return '<div class="banner">กำลังโหลดข้อมูลของครอบครัว…</div>';
