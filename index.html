@@ -986,7 +986,7 @@ function todayCard(hid){
 }
 async function spawnNext(e){
   const nd=addMonthsISO(e.doneAt||todayISO(),e.repeat);
-  const nid=await save('events',{petId:e.petId||'',type:e.type||'',title:e.title||'',time:e.time||'',note:e.note||'',repeat:+e.repeat||0,done:false,doneAt:'',date:nd});
+  const nid=await save('events',Object.assign({petId:e.petId||'',type:e.type||'',title:e.title||'',time:e.time||'',note:e.note||'',repeat:+e.repeat||0,done:false,doneAt:'',date:nd},e.vgroup?{vgroup:e.vgroup}:{},e.emoji?{emoji:e.emoji}:{},e.dose?{dose:e.dose}:{},e.homeId?{homeId:e.homeId}:{},e.shared?{shared:true}:{}));
   await save('events',Object.assign({},e,{nextId:nid}));
   return {nd,nid};
 }

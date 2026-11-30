@@ -15,8 +15,10 @@ const VX_OTH=[['rabies','พิษสุนัขบ้า','Rabies',12],['other
 const vxList=p=>p&&p.species==='แมว'?VX_CAT:p&&p.species==='สุนัข'?VX_DOG:VX_OTH;
 const isParG=g=>g==='parasite'||g==='deworm';
 
-function vgOf(e,p){
+function vgOf(e,p,depth){
   if(e.vgroup) return e.vgroup;
+  /* a follow-up appointment made by "repeat" may lack a group: take it from the record that created it */
+  if((depth||0)<20){ const prev=S.events.find(x=>x.nextId===e.id); if(prev) return vgOf(prev,p,(depth||0)+1); }
   const t=(String(e.title||'')+' '+String(e.note||'')).toLowerCase();
   if(e.type===PAR) return (/พยาธิ|deworm|drontal|milbemax|caniquantel/.test(t)&&!/เห็บ|หมัด|revolution|bravecto|broadline|nexgard|frontline|simparica|advocate/.test(t))?'deworm':'parasite';
   if(/พิษสุนัขบ้า|rabies|bayovac|rabisin|nobivac r/.test(t)) return 'rabies';
