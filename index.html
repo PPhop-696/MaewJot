@@ -227,6 +227,7 @@ td.r,th.r{text-align:right}
 .exp .amt{font-weight:600;font-variant-numeric:tabular-nums}
 .month-h{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600;padding-top:6px}
 
+.appver{text-align:center;font-size:11px;color:var(--muted);margin:14px 0 0}
 /* calendar */
 .cal-h{display:flex;align-items:center;gap:8px}
 .cal-h h2{flex:1;font-size:18px;font-weight:600;text-align:center}
@@ -1015,6 +1016,7 @@ function vaxCard(p){
 /* ---------- 1. pets ---------- */
 const pf=(p,cls)=>p&&window.Condo&&Condo.ready()?'<span class="pface'+(cls?' '+cls:'')+'"><img alt="" src="'+Condo.face(p)+'"></span>':'';
 function dayHeads(evs){const ids=[...new Set(evs.map(e=>e.petId).filter(Boolean))].map(pet).filter(Boolean); if(!ids.length) return ''; return '<span class="dheads">'+ids.slice(0,3).map(p=>pf(p)).join('')+(ids.length>3?'<i>+'+(ids.length-3)+'</i>':'')+'</span>';}
+const APP_VERSION='1.0', APP_UPDATED='2026-12-30';
 function viewPets(){
   top('สัตว์เลี้ยง',{right:'<button class="iconbtn" data-act="manageHomes" aria-label="จัดการบ้าน">'+I.gear+'</button>'});
   if(!S.homes.length) return emptyStart();
@@ -1025,6 +1027,7 @@ function viewPets(){
   else{
     h+='<div class="grid">'+list.map(p=>{const w=lastW(p.id); return '<button class="petcard" data-pet="'+esc(p.id)+'">'+photo(p)+'<div class="body"><span class="nm">'+pf(p)+esc(p.name)+sexHTML(p)+'</span><div class="meta"><span>อายุ <b>'+esc(ageShort(p.birthday))+'</b></span><span><b class="num">'+(w?kg(w.kg):'–')+'</b></span></div></div></button>';}).join('')+'</div>';
   }
+  h+='<p class="appver">MaewJot '+APP_VERSION+' · อัปเดต '+esc(fmtD(APP_UPDATED,{day:'numeric',month:'short',year:'numeric'}))+'</p>';
   return h;
 }
 /* ---------- photo album ---------- */
