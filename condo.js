@@ -44,7 +44,7 @@ function editorHTML(p,show){
 }
 const draw=()=>{const c=document.getElementById('lkCv'); if(c&&ok) K.render(c,ed);};
 const thumb=()=>{const t=document.getElementById('lkThumb'); if(t&&ok&&ed) t.src=K.face(ed,128,1);};
-function sw(list,isOn,pick,custom){return '<div class="lk-sw">'+list.map(c=>'<button type="button" data-lkc="'+c+'" style="background:'+c+'" aria-label="สี '+c+'" aria-pressed="'+isOn(c)+'"></button>').join('')+'<input type="color" data-lkcustom value="'+custom+'" aria-label="เลือกสีเอง"></div>';}
+function sw(list,isOn,pick,custom){return '<div class="lk-sw">'+list.map(c=>'<button type="button" data-lkc="'+c+'" style="background:'+c+'" aria-label="สี '+c+'" aria-pressed="'+isOn(c)+'"></button>').join('')+'<label class="lk-pick'+(list.some(isOn)?'':' on')+'"><i'+(list.some(isOn)?'>+':' style="background:'+custom+'">')+'</i><input type="color" data-lkcustom value="'+custom+'" aria-label="เลือกสีเอง"></label></div>';}
 let pick=null;
 function panel(){const p=document.getElementById('lkPanel'); if(!p) return; let h='';
   document.querySelectorAll('[data-lkt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.lkt===tab));

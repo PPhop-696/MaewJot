@@ -203,8 +203,7 @@ function tipsHTML(){
 function viewVax(){
   if(ui.hPet&&pet(ui.hPet)) return viewPet(pet(ui.hPet),true);
   top('วัคซีน');
-  if(!S.homes.length) return emptyStart();
-  if(!ui.hHome||!home(ui.hHome)) ui.hHome=home(ui.home)?ui.home:sortHomes()[0].id;
+  if(!S.pets.length) return emptyStart();
   const list=petsIn(ui.hHome); let h='<button class="vtip-btn" data-act="vxTips"><span class="vtip-ic">📋</span><span class="vtip-t"><b>ข้อควรรู้หลังได้รับวัคซีน</b><small>การดูแลหลังฉีด และโรคติดเชื้อสำคัญในแมว</small></span><span class="vtip-go">›</span></button>'+homeChips(ui.hHome,'hHome',false,false);
   if(!list.length) return h+'<div class="empty"><p>ยังไม่มีสัตว์เลี้ยงในบ้านนี้</p></div>';
   const anim=ui.vaxAnim; ui.vaxAnim=false;
@@ -231,7 +230,7 @@ function rowHTML(p,gd){
 }
 function viewPet(p,back){
   top('วัคซีน · '+p.name,{back:back});
-  let h='<div class="vxtool"><button data-act="vxView" data-v="st" aria-pressed="'+(ui.vView!=='bk')+'">🟢 ตราประทับ</button><button data-act="vxView" data-v="bk" aria-pressed="'+(ui.vView==='bk')+'">📖 แบบสมุด</button>'+'<button class="dl" data-act="vxDl" data-pet="'+esc(p.id)+'">⬇️ ดาวน์โหลด</button>'+'</div>';
+  let h='<div class="vxtool"><button data-act="vxView" data-v="st" aria-pressed="'+(ui.vView!=='bk')+'">💉 วัคซีน</button><button data-act="vxView" data-v="bk" aria-pressed="'+(ui.vView==='bk')+'">📖 แบบสมุด</button>'+'<button class="dl" data-act="vxDl" data-pet="'+esc(p.id)+'">⬇️ ดาวน์โหลด</button>'+'</div>';
   if(ui.vView==='bk') return h+'<div class="vxbk-wrap">'+bookHTML(p)+'</div>';
   h+='<div class="vlg"><span><i style="background:#2E8B57"></i>ฉีดแล้ว / ทำแล้ว</span><span><i style="background:#C62E3F"></i>ไม่ได้ฉีด / เลยกำหนด</span><span><i style="background:linear-gradient(90deg,#97C459,#F0997B)"></i>นัดถัดไป</span></div>';
   h+='<div class="vxt"><h3>ยาหยดหลังป้องกันปรสิตภายนอกและภายใน &amp; ยาถ่ายพยาธิในทางเดินอาหาร<small>Parasite Prevention</small></h3>'+VX_PAR.map(g=>rowHTML(p,g)).join('')+'</div>';
@@ -325,6 +324,6 @@ document.addEventListener('click',ev=>{
 });
 
 function urgentCount(){ let n=0; S.pets.forEach(p=>{ VX_PAR.concat(vxList(p)).forEach(gd=>{ const i=info(p,gd); if(i.next&&i.d<=0) n++; }); }); return n; }
-window.VX={viewVax,after,formHook,formVals,urgentCount};
+window.VX={book:p=>viewPet(p,true),viewVax,after,formHook,formVals,urgentCount,vxList};
 P.render();
 })();
