@@ -265,7 +265,17 @@ async function download(pid){
   const p=pet(pid); P.toast('กำลังสร้างรูป…');
   try{ await loadH2C(); try{await document.fonts.ready;}catch(e){}
     const c=await window.html2canvas(el,{scale:2,backgroundColor:'#ffffff'}); const url=c.toDataURL('image/png');
-    document.getElementById('fullRoot').innerHTML='<div class="cardfull" data-act="closeFull" role="dialog" aria-label="รูปสมุดวัคซีน" style="overflow:auto"><img class="photoview" alt="สมุดวัคซีน '+esc(p?p.name:'')+'" src="'+url+'" style="max-height:80%;background:#fff"><p class="fullhint">กดค้างที่รูป (มือถือ) หรือคลิกขวา › บันทึกรูปภาพ (คอม) · แตะที่ว่างเพื่อปิด</p></div>';
+    const name='สมุดวัคซีน-'+(p?p.name:'pet').replace(/[\\/:*?"<>|]/g,'')+'.png';
+    const blob=await new Promise(r=>c.toBlob(r,'image/png')); // ready before the tap: iOS only allows share() straight from a tap
+    const file=blob&&window.File?new File([blob],name,{type:'image/png'}):null;
+    document.getElementById('fullRoot').innerHTML='<div class="cardfull" data-act="closeFull" role="dialog" aria-label="รูปสมุดวัคซีน" style="overflow:auto"><img class="photoview" alt="สมุดวัคซีน '+esc(p?p.name:'')+'" src="'+url+'" style="max-height:80%;background:#fff"><p class="fullhint"><button type="button" class="vxshare" style="display:block;margin:0 auto 10px;border:0;border-radius:999px;padding:12px 22px;background:#FFE08A;color:#2B2320;font:700 16px inherit;font-family:inherit">📤 บันทึก / แชร์รูป</button>แตะที่ว่างเพื่อปิด</p></div>';
+    document.querySelector('#fullRoot .vxshare').onclick=async e=>{
+      e.stopPropagation();
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file]}); return; }catch(err){ if(err&&err.name==='AbortError') return; }
+      }
+      const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    };
   }catch(e){ P.toast('สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
 

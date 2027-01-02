@@ -1029,7 +1029,7 @@ function vaxCard(p){
 /* ---------- 1. pets ---------- */
 const pf=(p,cls)=>p&&window.Condo&&Condo.ready()?'<span class="pface'+(cls?' '+cls:'')+'"><img alt="" src="'+Condo.face(p)+'"></span>':'';
 function dayHeads(evs){const ids=[...new Set(evs.map(e=>e.petId).filter(Boolean))].map(pet).filter(Boolean); if(!ids.length) return ''; return '<span class="dheads">'+ids.slice(0,3).map(p=>pf(p)).join('')+(ids.length>3?'<i>+'+(ids.length-3)+'</i>':'')+'</span>';}
-const APP_VERSION='1.10', APP_UPDATED='2027-01-02';
+const APP_VERSION='1.12', APP_UPDATED='2027-01-02';
 function viewPets(){
   top('สัตว์เลี้ยง',{right:'<button class="pfF-add" data-act="addPet">'+I.plus+' เพิ่มน้อง</button><button type="button" class="pfF-gear" id="mjGear" aria-label="ตั้งค่า">'+I.gear+'</button>'});
   if(!S.pets.length) return emptyStart();
