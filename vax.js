@@ -260,22 +260,55 @@ function bookHTML(p){
   return h;
 }
 function loadH2C(){return window.html2canvas?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+function loadPDF(){return window.jspdf?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+/* A4 portrait, 10 mm margins; long books continue on more pages, cut between table rows */
+async function makePDF(el){
+  await loadPDF();
+  const box=document.createElement('div'); box.style.cssText='position:absolute;left:-9999px;top:0;width:640px';
+  const k=el.cloneNode(true); k.style.cssText='width:640px;min-width:0;border:0;padding:0'; k.querySelectorAll('td.dz').forEach(t=>t.style.verticalAlign='top'); box.appendChild(k); el.parentNode.appendChild(box);
+  let c, cuts;
+  try{
+    const top=k.getBoundingClientRect().top;
+    cuts=[...k.querySelectorAll('tr,table,.ft')].map(n=>n.getBoundingClientRect().bottom-top);
+    c=await window.html2canvas(k,{scale:2.5,backgroundColor:'#ffffff'});
+    cuts=cuts.map(y=>Math.round(y*c.width/640)+2).sort((a,b)=>a-b);
+  }finally{ box.remove(); }
+  const W=190,H=277,M=10, doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+  let ppm=c.width/W; if(c.height/ppm>H&&c.height/ppm<H*1.12) ppm=c.height/H; // barely over one page: shrink a little
+  const ph=Math.floor(H*ppm);
+  for(let y=0,n=0;y<c.height-2;n++){
+    let end=c.height;
+    if(end-y>ph+1){ const fit=cuts.filter(b=>b>y+ph*.4&&b<=y+ph); end=fit.length?fit[fit.length-1]:y+ph; }
+    const h=Math.min(end,c.height)-y, part=document.createElement('canvas'); part.width=c.width; part.height=h;
+    const g=part.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,part.width,h); g.drawImage(c,0,y,c.width,h,0,0,c.width,h);
+    if(n) doc.addPage();
+    doc.addImage(part.toDataURL('image/jpeg',.92),'JPEG',M+(W-c.width/ppm)/2,M,c.width/ppm,h/ppm);
+    y+=h;
+  }
+  return doc.output('blob');
+}
+async function shareFile(file,blob,name){
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file]}); return; }catch(err){ if(err&&err.name==='AbortError') return; }
+  }
+  const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
 async function download(pid){
   const el=document.getElementById('vxBook'); if(!el) return;
   const p=pet(pid); P.toast('กำลังสร้างรูป…');
   try{ await loadH2C(); try{await document.fonts.ready;}catch(e){}
     const c=await window.html2canvas(el,{scale:2,backgroundColor:'#ffffff'}); const url=c.toDataURL('image/png');
-    const name='สมุดวัคซีน-'+(p?p.name:'pet').replace(/[\\/:*?"<>|]/g,'')+'.png';
-    const blob=await new Promise(r=>c.toBlob(r,'image/png')); // ready before the tap: iOS only allows share() straight from a tap
-    const file=blob&&window.File?new File([blob],name,{type:'image/png'}):null;
-    document.getElementById('fullRoot').innerHTML='<div class="cardfull" data-act="closeFull" role="dialog" aria-label="รูปสมุดวัคซีน" style="overflow:auto"><img class="photoview" alt="สมุดวัคซีน '+esc(p?p.name:'')+'" src="'+url+'" style="max-height:80%;background:#fff"><p class="fullhint"><button type="button" class="vxshare" style="display:block;margin:0 auto 10px;border:0;border-radius:999px;padding:12px 22px;background:#FFE08A;color:#2B2320;font:700 16px inherit;font-family:inherit">📤 บันทึก / แชร์รูป</button>แตะที่ว่างเพื่อปิด</p></div>';
-    document.querySelector('#fullRoot .vxshare').onclick=async e=>{
-      e.stopPropagation();
-      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-        try{ await navigator.share({files:[file]}); return; }catch(err){ if(err&&err.name==='AbortError') return; }
-      }
-      const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
-    };
+    const base='สมุดวัคซีน-'+(p?p.name:'pet').replace(/[\\/:*?"<>|]/g,'');
+    // both files are made before the tap: iOS only allows share() straight from a tap
+    const png=await new Promise(r=>c.toBlob(r,'image/png'));
+    let pdf=null; try{ pdf=await makePDF(el); }catch(e){}
+    const mk=(b,ext,type)=>b&&window.File?new File([b],base+ext,{type}):null;
+    const img=mk(png,'.png','image/png'), doc=mk(pdf,'.pdf','application/pdf');
+    const bs='flex:1;border:0;border-radius:999px;padding:12px 6px;font-family:inherit;font-size:15px;font-weight:700;color:#2B2320';
+    document.getElementById('fullRoot').innerHTML='<div class="cardfull" data-act="closeFull" role="dialog" aria-label="รูปสมุดวัคซีน" style="overflow:auto"><button type="button" data-act="closeFull" style="position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2;border:0;border-radius:999px;padding:10px 18px;background:#fff;color:#2B2320;font-family:inherit;font-size:15px;font-weight:700">‹ กลับ</button><img class="photoview" alt="สมุดวัคซีน '+esc(p?p.name:'')+'" src="'+url+'" style="max-height:68vh;object-fit:contain;background:#fff"><div class="fullhint" style="padding:0 14px"><div style="display:flex;gap:10px;max-width:420px;margin:0 auto 10px"><button type="button" class="vxshare" style="'+bs+';background:#FFE08A">🖼️ บันทึกรูป</button><button type="button" class="vxpdf" style="'+bs+';background:#C9F0B8">📄 บันทึก PDF (A4)</button></div>แตะที่ว่างเพื่อปิด</div></div>';
+    const q=s=>document.querySelector('#fullRoot '+s);
+    q('.vxshare').onclick=e=>{ e.stopPropagation(); shareFile(img,png,base+'.png'); };
+    q('.vxpdf').onclick=e=>{ e.stopPropagation(); if(pdf) shareFile(doc,pdf,base+'.pdf'); else P.toast('สร้าง PDF ไม่สำเร็จ เช็กเน็ตแล้วกดดาวน์โหลดใหม่'); };
   }catch(e){ P.toast('สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง'); }
 }
 

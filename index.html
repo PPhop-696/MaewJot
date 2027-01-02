@@ -1029,7 +1029,7 @@ function vaxCard(p){
 /* ---------- 1. pets ---------- */
 const pf=(p,cls)=>p&&window.Condo&&Condo.ready()?'<span class="pface'+(cls?' '+cls:'')+'"><img alt="" src="'+Condo.face(p)+'"></span>':'';
 function dayHeads(evs){const ids=[...new Set(evs.map(e=>e.petId).filter(Boolean))].map(pet).filter(Boolean); if(!ids.length) return ''; return '<span class="dheads">'+ids.slice(0,3).map(p=>pf(p)).join('')+(ids.length>3?'<i>+'+(ids.length-3)+'</i>':'')+'</span>';}
-const APP_VERSION='1.12', APP_UPDATED='2027-01-02';
+const APP_VERSION='1.14', APP_UPDATED='2027-01-02';
 function viewPets(){
   top('สัตว์เลี้ยง',{right:'<button class="pfF-add" data-act="addPet">'+I.plus+' เพิ่มน้อง</button><button type="button" class="pfF-gear" id="mjGear" aria-label="ตั้งค่า">'+I.gear+'</button>'});
   if(!S.pets.length) return emptyStart();
@@ -1110,24 +1110,34 @@ function topicRow(tab,icon,title,list){
   const d=next?daysUntil(next.date):0;
   return careRow(tab,icon,title,last?'ล่าสุด '+day(last):'ยังไม่เคยบันทึก',!next?'':d<0?'เลย '+(-d)+' วัน':d===0?'วันนี้':'อีก '+d+' วัน',d<0);
 }
+/* year filter on the profile: 'r' = last 12 months, 'all', or a year; upcoming items always stay */
+function inYr(d){const y=ui.pYr||'r'; if(y==='all') return true; d=String(d||''); return y==='r'?d>addMonthsISO(todayISO(),-12):d.slice(0,4)===y;}
+function yrName(){const y=ui.pYr||'r'; return y==='all'?'ทั้งหมด':y==='r'?'1 ปีล่าสุด':'ปี '+(+y+543);}
+function yrSelect(p){
+  const ys=new Set([todayISO().slice(0,4)]);
+  [S.events.filter(e=>e.petId===p.id),petExp(p.id),weightsOf(p.id)].forEach(l=>l.forEach(x=>{const y=String(x.date||'').slice(0,4); if(y&&y<=todayISO().slice(0,4)) ys.add(y);}));
+  const v=ui.pYr||'r', o=(k,t)=>'<option value="'+k+'"'+(v===k?' selected':'')+'>📅 '+t+'</option>';
+  return '<select id="pYr" aria-label="เลือกช่วงเวลา" style="width:100%;margin:0 0 10px;padding:10px 14px;border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font-family:inherit;font-size:16px;font-weight:700">'+o('r','1 ปีล่าสุด')+[...ys].sort().reverse().map(y=>o(y,'ปี '+(+y+543))).join('')+o('all','ทั้งหมด')+'</select>';
+}
+document.addEventListener('change',ev=>{ if(ev.target.id==='pYr'){ ui.pYr=ev.target.value; render(); } });
 function viewPet(){
   const p=pet(ui.petId);
   if(!['w','x','vet','info','vx','dw','dp','ba','md','ot'].includes(ui.pTab)) ui.pTab='';
   const mine=S.events.filter(e=>e.petId===p.id), today=todayISO();
   const titles={dw:CARE.dw[0],dp:CARE.dp[0],ba:CARE.ba[0],md:CARE.md[0],ot:CARE.ot[0],w:'น้ำหนัก',x:'ค่าใช้จ่าย',vet:'หาหมอ',info:'ข้อมูลน้อง'};
   top(ui.pTab?titles[ui.pTab]+' · '+p.name:'โปรไฟล์',{back:true});
-  const ws=weightsOf(p.id), w=ws[ws.length-1], prev=ws[ws.length-2];
+  const ws=weightsOf(p.id).filter(r=>inYr(r.date)), w=ws[ws.length-1], prev=ws[ws.length-2];
   const neuter='<button type="button" class="tagbtn" data-act="neuter" data-id="'+esc(p.id)+'">'+(p.neutered?'✂️ ทำหมันแล้ว':'+ ยังไม่ทำหมัน')+'</button>';
   let h='';
   if(!ui.pTab){
     const diff=w&&prev?Math.round((w.kg-prev.kg)*100)/100:null;
-    h+='<div class="pfF-top"><div class="pfF-photo">'+petPic(p)+'<label class="pfF-cam" aria-label="เปลี่ยนรูป">'+I.camera+'<input type="file" accept="image/*" id="quickPhoto" data-id="'+esc(p.id)+'" hidden></label></div>'+
+    h+=yrSelect(p)+'<div class="pfF-top"><div class="pfF-photo">'+petPic(p)+'<label class="pfF-cam" aria-label="เปลี่ยนรูป">'+I.camera+'<input type="file" accept="image/*" id="quickPhoto" data-id="'+esc(p.id)+'" hidden></label></div>'+
       '<button type="button" class="pfF-w" data-act="pTab" data-v="w"><small>น้ำหนัก</small><b class="num">'+(w?kg(w.kg):'–')+(diff?' <i>'+(diff>0?'+':'')+diff+'</i>':'')+'</b>'+weightSpark(ws)+'</button></div>'+
       '<div class="pfF-id'+(p.sex==='ผู้'||p.sex==='เมีย'?' has':'')+'">'+(p.sex==='ผู้'||p.sex==='เมีย'?'<img class="pfF-char" alt="'+p.sex+'" src="sex/'+(p.sex==='ผู้'?'boy':'girl')+'.webp">':'')+'<div class="pf-name">'+pf(p,'lg')+'<h2>'+esc(p.name)+'</h2><button class="pf-edit" data-act="editPet" data-id="'+esc(p.id)+'" aria-label="แก้ไขข้อมูล">'+I.edit+'</button></div>'+
       '<div class="tags">'+[p.birthday?esc(age(p.birthday)):'',esc(p.breed||''),neuter].filter(Boolean).map(t=>'<span class="tag">'+t+'</span>').join('')+'</div></div>'+
       (p.conditions?'<div class="alert">'+I.warn+'<span>'+esc(p.conditions)+'</span></div>':'');
-    const vets=mine.filter(e=>e.type==='นัดหมอ'&&isDone(e)).sort((a,b)=>a.date<b.date?1:-1);
-    const spent=sumAmt(petExp(p.id).filter(countable).filter(e=>String(e.date).slice(0,7)===today.slice(0,7)));
+    const vets=mine.filter(e=>e.type==='นัดหมอ'&&isDone(e)&&inYr(e.date)).sort((a,b)=>a.date<b.date?1:-1);
+    const spent=sumAmt(petExp(p.id).filter(countable).filter(e=>inYr(e.date)));
     h+='<div class="card pfF-list">'+dueRow('vx','💉','วัคซีน',mine.filter(e=>e.type==='ฉีดวัคซีน'))+
       dueRow('dw','🪱','ถ่ายพยาธิ',mine.filter(e=>e.type==='ถ่ายพยาธิ/หยอดเห็บ'&&isDeworm(e)))+
       topicRow('dp','🛡️','หยดเห็บหมัด',mine.filter(CARE.dp[1]))+
@@ -1135,7 +1145,7 @@ function viewPet(){
       topicRow('ba','🛁','อาบน้ำ / ตัดขน',mine.filter(CARE.ba[1]))+
       topicRow('md','💊','ให้ยา',mine.filter(CARE.md[1]))+
       (mine.some(CARE.ot[1])?topicRow('ot','📌','เรื่องอื่น ๆ',mine.filter(CARE.ot[1])):'')+
-      careRow('x','💸','ค่าใช้จ่าย','เดือนนี้',baht(spent))+
+      careRow('x','💸','ค่าใช้จ่าย',yrName(),baht(spent))+
       careRow('info','📖','ข้อมูลน้อง','อัลบั้มรูป ที่อยู่ เบอร์โทร','')+'</div>';
     return h;
   }
@@ -1144,15 +1154,15 @@ function viewPet(){
     const [label,match,type]=CARE[ui.pTab];
     const addBtn=type?'data-act="addTopic" data-type="'+type+'"':'data-act="vxAdd" data-vg="'+(ui.pTab==='dw'?'deworm':'parasite')+'"';
     const day=d=>fmtD(d,{day:'numeric',month:'short',year:'2-digit'});
-    const list=mine.filter(match).sort((a,b)=>a.date<b.date?1:-1);
-    return '<button class="btn" style="width:100%" '+addBtn+' data-pet="'+esc(p.id)+'">'+I.plus+' บันทึก'+label+'</button><div class="card pfF-list">'+(list.length?list.map(e=>{
+    const list=mine.filter(match).filter(e=>!isDone(e)||inYr(e.date)).sort((a,b)=>a.date<b.date?1:-1);
+    return yrSelect(p)+'<button class="btn" style="width:100%" '+addBtn+' data-pet="'+esc(p.id)+'">'+I.plus+' บันทึก'+label+'</button><div class="card pfF-list">'+(list.length?list.map(e=>{
       const done=isDone(e), name=e.title&&e.title!==e.type&&e.title!==label&&e.title!=='ถ่ายพยาธิ'?e.title:(ui.pTab==='dw'||ui.pTab==='dp'?'ไม่ได้ระบุชื่อยา':label);
       const sub=[e.dose?'ขนาด '+e.dose:'',done&&+e.repeat?'ครั้งถัดไป '+day(addMonthsISO(e.doneAt||e.date,e.repeat)):''].filter(Boolean).join(' · ');
       return '<button type="button" class="pfF-row" data-act="editEvent" data-id="'+esc(e.id)+'"><span class="tx"><b>'+esc(day(e.date))+' · '+esc(name)+'</b><small>'+esc(sub)+'</small></span><span class="rt'+(!done&&e.date<today?' late':'')+'">'+(done?'ทำแล้ว':e.date<today?'เลยกำหนด':'นัดไว้')+' ›</span></button>';}).join(''):'<p class="hint">ยังไม่มีประวัติ'+label+'</p>')+'</div>';
   }
   if(ui.pTab==='vet'){
-    const v=mine.filter(e=>e.type==='นัดหมอ').sort((a,b)=>a.date<b.date?1:-1);
-    return '<div class="card">'+(v.length?v.map(evRow).join(''):'<span style="color:var(--muted)">ยังไม่มีประวัติหาหมอ</span>')+'</div>';
+    const v=mine.filter(e=>e.type==='นัดหมอ'&&(!isDone(e)||inYr(e.date))).sort((a,b)=>a.date<b.date?1:-1);
+    return yrSelect(p)+'<div class="card">'+(v.length?v.map(evRow).join(''):'<span style="color:var(--muted)">ยังไม่มีประวัติหาหมอ</span>')+'</div>';
   }
   if(ui.pTab==='info'){
     const rows=[['ประเภท',p.species],['สายพันธุ์',p.breed],['วันเกิด',p.birthday?fmtD(p.birthday):''],['ลักษณะเด่น',p.marks],['โรค / แพ้อาหาร',p.conditions],['เบอร์ติดต่อ',p.phone?fmtPhone(p.phone):''],['ที่อยู่เจ้าของ',p.address]].filter(r=>r[1]);
@@ -1161,10 +1171,10 @@ function viewPet(){
   }
   if(ui.pTab==='w'){
     const ws=weightsOf(p.id);
-    h+='<div class="card">'+bigChart(ws)+(ws.length?'<table><tbody>'+[...ws].reverse().slice(0,5).map(r=>'<tr><td>'+esc(fmtD(r.date))+'</td><td class="r num">'+kg(r.kg)+'</td></tr>').join('')+'</tbody></table>':'')+'<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addWeight" data-pet="'+esc(p.id)+'">'+I.plus+' บันทึกน้ำหนัก</button>'+(ws.length>5?'<button class="btn ghost sm" data-wpet="'+esc(p.id)+'">ดูทั้งหมด</button>':'')+'</div></div>';
+    h+=yrSelect(p)+'<div class="card">'+bigChart(ws)+(ws.length?'<table><tbody>'+[...ws].reverse().slice(0,5).map(r=>'<tr><td>'+esc(fmtD(r.date))+'</td><td class="r num">'+kg(r.kg)+'</td></tr>').join('')+'</tbody></table>':'')+'<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addWeight" data-pet="'+esc(p.id)+'">'+I.plus+' บันทึกน้ำหนัก</button>'+(ws.length>5?'<button class="btn ghost sm" data-wpet="'+esc(p.id)+'">ดูทั้งหมด</button>':'')+'</div></div>';
   } else if(ui.pTab==='x'){
-    const all=petExp(p.id).filter(countable).sort((a,b)=>a.date<b.date?1:-1), yr=today.slice(0,4), mo=today.slice(0,7);
-    h+='<div class="sum"><div class="card"><small>เดือนนี้</small><b class="num">'+baht(sumAmt(all.filter(e=>String(e.date).slice(0,7)===mo)))+'</b></div><div class="card"><small>ปีนี้</small><b class="num">'+baht(sumAmt(all.filter(e=>String(e.date).slice(0,4)===yr)))+'</b></div></div>';
+    const every=petExp(p.id).filter(countable), all=every.filter(e=>inYr(e.date)).sort((a,b)=>a.date<b.date?1:-1), yr=today.slice(0,4), mo=today.slice(0,7);
+    h+=yrSelect(p)+'<div class="sum"><div class="card"><small>เดือนนี้</small><b class="num">'+baht(sumAmt(every.filter(e=>String(e.date).slice(0,7)===mo)))+'</b></div><div class="card"><small>'+yrName()+'</small><b class="num">'+baht(sumAmt(all))+'</b></div></div>';
     h+='<div class="card">'+(all.length?all.slice(0,6).map(e=>expRow(e,false)).join(''):'<span style="color:var(--muted)">ยังไม่มีค่าใช้จ่าย</span>')+'<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addExpense" data-pet="'+esc(p.id)+'">'+I.plus+' เพิ่มค่าใช้จ่าย</button>'+(all.length>6?'<button class="btn ghost sm" data-mpet="'+esc(p.id)+'">ดูทั้งหมด</button>':'')+'</div></div>';
   }
   return h;
