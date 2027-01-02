@@ -245,9 +245,17 @@ M.render();
 
 /* tap the bottom bar: paw burst + meow */
 (function(){
-  const meows=['meow','meow2','meow3','meow4','meow5'].map(n=>{const a=new Audio(n+'.mp3'); a.preload='auto'; return a;});
-  let meow=null,last=-1;
-  const nextMeow=()=>{ let i; do{ i=Math.floor(Math.random()*meows.length); }while(i===last); last=i; if(meow) meow.pause(); return meow=meows[i]; };
+  /* sounds are decoded once into memory (Web Audio) so fast tapping stays smooth; <audio> is only the fallback */
+  const NAMES=['meow','meow2','meow3','meow4','meow5'], bufs=[], els=[];
+  let ac=null, src=null, last=-1;
+  try{ const AC=window.AudioContext||window.webkitAudioContext; ac=new AC();
+    NAMES.forEach((n,i)=>fetch(n+'.mp3').then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); }).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{ bufs[i]=b; }).catch(()=>{})); }catch(err){ ac=null; }
+  const sound=i=>{
+    if(ac&&bufs[i]){ if(ac.state!=='running') ac.resume().catch(()=>{});
+      if(src){ try{ src.stop(); }catch(err){} }
+      src=ac.createBufferSource(); src.buffer=bufs[i]; src.connect(ac.destination); src.start(); return; }
+    els.forEach(a=>a&&a.pause()); const a=els[i]||(els[i]=new Audio(NAMES[i]+'.mp3')); a.currentTime=0; const r=a.play(); if(r) r.catch(()=>{}); };
+  const randomMeow=()=>{ let i; do{ i=Math.floor(Math.random()*NAMES.length); }while(i===last); return last=i; };
   const paw='<svg viewBox="-12 -12 24 24" width="28" height="28" fill="#D85A30" aria-hidden="true"><ellipse cy="4" rx="7" ry="6"/><circle cx="-8.5" cy="-3" r="3"/><circle cx="-3.5" cy="-8" r="3"/><circle cx="3.5" cy="-8" r="3"/><circle cx="8.5" cy="-3" r="3"/></svg>';
   /* paw settings, per device */
   const HP='M-26 18C-38 2 -34 -20 -22 -22C-22 -35 -6 -38 -1 -28C4 -39 21 -35 22 -22C35 -20 38 2 26 18';
@@ -279,8 +287,7 @@ M.render();
   const preview=k=>'<svg viewBox="-50 -46 100 115">'+pawArt(k,'M0 130Q-5 66 0 0')+'</svg>';
   function play(){
     if(cfg.snd===6) return;
-    try{ if(cfg.snd>=1&&cfg.snd<=5){ if(meow) meow.pause(); meow=meows[cfg.snd-1]; } else nextMeow();
-      meow.currentTime=0; const r=meow.play(); if(r) r.catch(()=>{}); }catch(err){}
+    try{ sound(cfg.snd>=1&&cfg.snd<=5?cfg.snd-1:randomMeow()); }catch(err){}
   }
   /* settings sheet */
   const css=document.createElement('style');
@@ -298,13 +305,18 @@ M.render();
   document.head.appendChild(css);
   function openSet(){
     const d=document.createElement('div'); d.id='mjSet';
-    d.innerHTML='<div class="pn" role="dialog" aria-modal="true" aria-label="ตั้งค่าอุ้งมือแมว"><div class="gr"></div><div class="tt">ตั้งค่าอุ้งมือแมว</div><div class="stage"></div>'
+    d.innerHTML='<div class="pn" role="dialog" aria-modal="true" aria-label="ตั้งค่า"><div class="gr"></div><div class="tt">ตั้งค่า</div><div class="stage"></div>'
      +'<h4>สีพื้น</h4><div class="cols">'+COLORS.map(c=>'<button type="button" class="sw" data-p="'+c.name+'" aria-label="'+c.name+'" style="background:'+c.base+'"></button>').join('')+'<label class="sw">+<input type="color" value="#FFFFFF" aria-label="เลือกสีเอง"></label></div>'
      +'<h4>ลายแมว</h4><div class="pats">'+PATS.map(p=>'<button type="button" class="pt" data-p="'+p.name+'">'+preview(p.name)+p.name+'</button>').join('')+'</div>'
      +'<h4>เสียงตอนกด</h4><div class="snd">'+SOUNDS.map((n,i)=>'<button type="button" class="ch" data-s="'+i+'">'+n+'</button>').join('')+'</div>'
+     +'<h4>สีแมวตอนโหลดแอพ</h4><canvas class="run" style="display:block;width:150px;height:auto;margin:0 auto 8px"></canvas><div class="cols">'+window.mjCat.COLORS.map(c=>'<button type="button" class="sw" data-c="'+c[1]+'" aria-label="'+c[0]+'" style="background:'+(c[1]||'#16181d')+'"></button>').join('')+'<label class="sw">+<input type="color" class="cat" value="#B48CF2" aria-label="สีแมววิ่งแบบเลือกเอง"></label></div>'
      +'<button type="button" class="ok">เรียบร้อย</button></div>';
     document.body.appendChild(d);
     const col=d.querySelector('input'), lab=d.querySelector('label');
+    const cat=d.querySelector('input.cat'), catLab=cat.parentNode; window.mjCat.mount(d.querySelector('canvas.run'));
+    const paintCat=()=>{ const v=window.mjCat.get(); d.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c===v));
+      const own=!window.mjCat.COLORS.some(c=>c[1]===v); catLab.classList.toggle('on',own); if(own) cat.value=v; };
+    cat.addEventListener('input',()=>{ window.mjCat.set(cat.value); paintCat(); }); paintCat();
     const paint=()=>{ d.querySelector('.stage').innerHTML=preview(cfg.paw);
       d.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.paw));
       lab.classList.toggle('on',cfg.paw[0]==='#'); if(cfg.paw[0]==='#') col.value=cfg.paw;
@@ -312,7 +324,8 @@ M.render();
     col.addEventListener('input',()=>{ cfg.paw=col.value; save(); paint(); });
     d.addEventListener('click',e=>{
       if(e.target===d||e.target.closest('.ok')){ d.remove(); return; }
-      const p=e.target.closest('[data-p]'), n=e.target.closest('[data-s]');
+      const p=e.target.closest('[data-p]'), n=e.target.closest('[data-s]'), k=e.target.closest('[data-c]');
+      if(k){ window.mjCat.set(k.dataset.c); paintCat(); }
       if(p){ cfg.paw=p.dataset.p; save(); paint(); }
       if(n){ cfg.snd=+n.dataset.s; save(); paint(); play(); }
     });
@@ -357,6 +370,7 @@ M.render();
     if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if(plus){ playPaw(); return; }
     const box=ph.getBoundingClientRect(), x=e.clientX||box.left+box.width/2, y=e.clientY||box.top+box.height/2;
+    if(document.querySelector('.mjpaw')) return; /* one burst at a time */
     for(let i=0;i<10;i++){
       const s=document.createElement('span'); s.className='mjpaw'; s.innerHTML=paw;
       s.style.cssText='position:fixed;left:'+(x-14)+'px;top:'+(y-14)+'px;width:28px;height:28px;pointer-events:none;z-index:9999';
